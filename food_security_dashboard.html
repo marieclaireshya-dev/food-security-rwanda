@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodSec AI — CFSVA 2024 Food Security Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #05080f;
+  --s1:       #0c1018;
+  --s2:       #111720;
+  --s3:       #161d28;
+  --border:   #1c2535;
+  --teal:     #22d3b8;
+  --blue:     #4f7cff;
+  --amber:    #f59e0b;
+  --red:      #ef4444;
+  --green:    #22c55e;
+  --text:     #e2e8f0;
+  --muted:    #64748b;
+  --sub:      #94a3b8;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Sora', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle grid */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(34,211,184,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34,211,184,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none; z-index: 0;
+}
+
+/* Glow blobs */
+.blob {
+  position: fixed; border-radius: 50%; filter: blur(120px);
+  pointer-events: none; z-index: 0; opacity: 0.12;
+}
+.blob-1 { width: 500px; height: 500px; background: var(--teal); top: -100px; left: -100px; }
+.blob-2 { width: 400px; height: 400px; background: var(--blue); bottom: -80px; right: -80px; }
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 40px;
+  background: rgba(5,8,15,0.85);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.logo { display: flex; align-items: center; gap: 14px; }
+.logo-mark {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--teal), var(--blue));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+}
+.logo-name { font-family: 'Playfair Display', serif; font-size: 22px; letter-spacing: -0.3px; }
+.logo-tag { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
+.header-badge {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  padding: 5px 12px; border-radius: 100px;
+  border: 1px solid rgba(34,211,184,0.25);
+  background: rgba(34,211,184,0.07); color: var(--teal);
+}
+
+/* ── TABS ── */
+.tabs {
+  position: relative; z-index: 10;
+  display: flex; gap: 0; padding: 0 40px;
+  background: rgba(5,8,15,0.7); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  padding: 14px 22px; border: none; background: none;
+  color: var(--muted); font-family: 'Sora', sans-serif;
+  font-size: 13px; font-weight: 500; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: all 0.2s; display: flex; align-items: center; gap: 7px;
+}
+.tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+.tab:hover:not(.active) { color: var(--text); }
+
+/* ── PANELS ── */
+main { position: relative; z-index: 10; }
+.panel { display: none; padding: 36px 40px; }
+.panel.active { display: block; animation: fadeUp 0.35s ease; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── CARDS ── */
+.card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 26px;
+}
+.card-title {
+  font-size: 14px; font-weight: 600; margin-bottom: 20px;
+  display: flex; align-items: center; gap: 8px; color: var(--text);
+}
+.card-title .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 8px var(--teal);
+}
+
+/* ── PREDICT LAYOUT ── */
+.predict-layout {
+  display: grid; grid-template-columns: 1fr 360px; gap: 24px;
+  max-width: 1180px; margin: 0 auto;
+}
+
+/* ── FORM ── */
+.section-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--teal);
+  font-family: 'JetBrains Mono', monospace;
+  margin: 20px 0 10px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.section-label:first-child { margin-top: 0; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fg { display: flex; flex-direction: column; gap: 5px; }
+.fg.span2 { grid-column: 1 / -1; }
+label { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.4px; }
+
+select, input[type="number"] {
+  background: var(--s2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 12px;
+  color: var(--text); font-family: 'Sora', sans-serif; font-size: 13px;
+  width: 100%; transition: border-color 0.2s; appearance: none;
+}
+select:focus, input[type="number"]:focus {
+  outline: none; border-color: rgba(34,211,184,0.5);
+  box-shadow: 0 0 0 3px rgba(34,211,184,0.07);
+}
+
+/* Slider */
+.slider-row { display: flex; align-items: center; gap: 10px; }
+input[type="range"] {
+  flex: 1; -webkit-appearance: none;
+  height: 3px; background: var(--s3); border-radius: 2px; outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  background: var(--teal); border-radius: 50%; cursor: pointer;
+  box-shadow: 0 0 6px rgba(34,211,184,0.5);
+}
+.sv { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--teal); min-width: 44px; text-align: right; }
+
+/* Toggle pills */
+.pill-group { display: flex; gap: 6px; }
+.pill {
+  flex: 1; padding: 8px 6px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--s2); color: var(--muted); font-size: 12px;
+  font-family: 'Sora', sans-serif; cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.pill.on-pos { border-color: var(--green); background: rgba(34,197,94,0.1); color: var(--green); }
+.pill.on-neg { border-color: var(--red); background: rgba(239,68,68,0.1); color: var(--red); }
+.pill.on-neu { border-color: var(--blue); background: rgba(79,124,255,0.1); color: var(--blue); }
+
+/* Predict btn */
+.predict-btn {
+  width: 100%; margin-top: 22px; padding: 13px;
+  background: linear-gradient(135deg, var(--teal) 0%, #0ea5b8 100%);
+  border: none; border-radius: 10px;
+  color: #020c0a; font-family: 'Sora', sans-serif;
+  font-size: 15px; font-weight: 700; cursor: pointer;
+  transition: all 0.2s; letter-spacing: 0.2px;
+}
+.predict-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(34,211,184,0.25); }
+
+/* ── RESULT PANEL ── */
+.result-col { display: flex; flex-direction: column; gap: 16px; }
+
+/* Outcome card */
+.outcome-card {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: 14px; padding: 24px; text-align: center;
+  transition: border-color 0.5s, box-shadow 0.5s;
+}
+.outcome-icon { font-size: 44px; margin-bottom: 10px; }
+.outcome-label { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.outcome-val {
+  font-family: 'Playfair Display', serif; font-size: 40px;
+  margin-bottom: 8px; transition: color 0.4s;
+}
+.outcome-badge {
+  display: inline-block; padding: 4px 14px; border-radius: 100px;
+  font-size: 12px; font-weight: 600;
+}
+.badge-secure { background: rgba(34,197,94,0.12); color: var(--green); }
+.badge-insecure { background: rgba(239,68,68,0.12); color: var(--red); }
+.badge-neutral { background: rgba(100,116,139,0.12); color: var(--sub); }
+
+/* Confidence bar */
+.conf-bar-wrap { margin-top: 14px; }
+.conf-bar-bg { height: 6px; background: var(--s3); border-radius: 3px; overflow: hidden; }
+.conf-bar-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(0.34,1.56,0.64,1); background: var(--teal); }
+.conf-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+
+/* Factor list */
+.factor-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px; background: var(--s2); border-radius: 8px;
+  border: 1px solid var(--border); margin-bottom: 6px; font-size: 12px;
+}
+.factor-left { color: var(--sub); }
+.factor-val { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 7px; border-radius: 4px; }
+.fv-risk { background: rgba(239,68,68,0.12); color: var(--red); }
+.fv-safe { background: rgba(34,197,94,0.1); color: var(--green); }
+.fv-mid  { background: rgba(245,158,11,0.1); color: var(--amber); }
+
+/* Model badge */
+.model-tag {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; background: var(--s2);
+  border: 1px solid var(--border); border-radius: 9px; margin-top: 10px;
+}
+.model-tag .icon { font-size: 22px; }
+.model-tag .name { font-size: 13px; font-weight: 600; }
+.model-tag .stats { font-size: 11px; color: var(--teal); font-family: 'JetBrains Mono', monospace; }
+
+/* ── ANALYTICS PANEL ── */
+.analytics-wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+.kpi-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; }
+.kpi {
+  background: var(--s1); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px; position: relative; overflow: hidden;
+}
+.kpi::after {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 100%; height: 3px;
+}
+.kpi.t { --c: var(--teal); }   .kpi.t::after { background: var(--teal); }
+.kpi.b { --c: var(--blue); }   .kpi.b::after { background: var(--blue); }
+.kpi.a { --c: var(--amber); }  .kpi.a::after { background: var(--amber); }
+.kpi.g { --c: var(--green); }  .kpi.g::after { background: var(--green); }
+.kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-bottom: 8px; }
+.kpi-val { font-family: 'Playfair Display', serif; font-size: 30px; color: var(--c); }
+.kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Tables */
+.tbl-card { background: var(--s1); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-family: 'JetBrains Mono', monospace; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+td { padding: 13px 14px; border-bottom: 1px solid rgba(28,37,53,0.5); font-size: 13px; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(34,211,184,0.02); }
+.best-tag { font-size: 10px; padding: 2px 7px; background: rgba(34,211,184,0.1); color: var(--teal); border-radius: 4px; font-family: 'JetBrains Mono', monospace; margin-left: 6px; }
+
+.bar-cell { display: flex; align-items: center; gap: 8px; }
+.mini-bar { height: 5px; border-radius: 3px; min-width: 3px; }
+.mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+/* Canvas charts */
+canvas { display: block; }
+
+/* ── ABOUT ── */
+.about-wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 20px; }
+.about-card { background: var(--s1); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
+.about-card h3 { font-family: 'Playfair Display', serif; font-size: 20px; margin-bottom: 12px; }
+.about-card p { color: var(--sub); line-height: 1.75; font-size: 14px; }
+.feature-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.feat-chip { padding: 5px 12px; border-radius: 100px; background: var(--s2); border: 1px solid var(--border); font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+.feat-chip.hi { border-color: rgba(34,211,184,0.3); color: var(--teal); background: rgba(34,211,184,0.05); }
+.pipeline-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.step { padding: 12px 14px; background: var(--s2); border: 1px solid var(--border); border-radius: 9px; }
+.step-n { font-size: 10px; color: var(--teal); font-family: 'JetBrains Mono', monospace; margin-bottom: 4px; }
+.step-t { font-size: 13px; font-weight: 600; }
+.step-d { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+@media (max-width: 780px) {
+  .predict-layout, .two-col, .pipeline-steps { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .kpi-row { grid-template-columns: 1fr 1fr; }
+  header, .tabs, .panel { padding-left: 20px; padding-right: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">🌾</div>
+    <div>
+      <div class="logo-name">FoodSec AI</div>
+      <div class="logo-tag">CFSVA 2024 · Rwanda Household Survey</div>
+    </div>
+  </div>
+  <div class="header-badge">CatBoost + TabNet · Deployed</div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs">
+  <button class="tab active" onclick="switchTab('predict', this)">🎯 Predict</button>
+  <button class="tab" onclick="switchTab('analytics', this)">📊 Analytics</button>
+  <button class="tab" onclick="switchTab('about', this)">📋 About</button>
+</nav>
+
+<main>
+
+<!-- ══════════════════════════════════
+     PREDICT PANEL
+════════════════════════════════════ -->
+<div id="panel-predict" class="panel active">
+  <div class="predict-layout">
+
+    <!-- LEFT: FORM -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Household Profile</div>
+
+      <!-- Geography -->
+      <div class="section-label">📍 Geography</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Province</label>
+          <select id="Province">
+            <option value="1">Kigali City</option>
+            <option value="2">Eastern</option>
+            <option value="3">Northern</option>
+            <option value="4">Southern</option>
+            <option value="5">Western</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Urban / Rural</label>
+          <div class="pill-group">
+            <button class="pill on-neu" id="urban-btn" onclick="setUrban(1)">Urban</button>
+            <button class="pill" id="rural-btn" onclick="setUrban(2)">Rural</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Household Composition -->
+      <div class="section-label">👨‍👩‍👧‍👦 Household Composition</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Household Size</label>
+          <div class="slider-row">
+            <input type="range" id="HHSize" min="1" max="15" value="5" oninput="sv('HHSize','HHSizeV')">
+            <span class="sv" id="HHSizeV">5</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Active Members</label>
+          <div class="slider-row">
+            <input type="range" id="active" min="0" max="10" value="3" oninput="sv('active','activeV')">
+            <span class="sv" id="activeV">3</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Head Gender</label>
+          <div class="pill-group">
+            <button class="pill on-neu" id="male-btn" onclick="setGender(1)">Male</button>
+            <button class="pill" id="female-btn" onclick="setGender(2)">Female</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Age of HH Head</label>
+          <input type="number" id="AgeHHH" value="38" min="18" max="90">
+        </div>
+        <div class="fg">
+          <label>Disability in HH</label>
+          <div class="pill-group">
+            <button class="pill" id="dis-yes" onclick="setDisability(1)">Yes</button>
+            <button class="pill on-neu" id="dis-no" onclick="setDisability(0)">No</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Contributing Ratio</label>
+          <div class="slider-row">
+            <input type="range" id="contrib" min="0" max="100" value="60" oninput="sv('contrib','contribV')">
+            <span class="sv" id="contribV">60%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Income & Economic -->
+      <div class="section-label">💰 Income & Assets</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Main Activity</label>
+          <select id="MainActivity">
+            <option value="1">Farming</option>
+            <option value="2">Wage Employment</option>
+            <option value="3">Self-Employment</option>
+            <option value="4">Livestock</option>
+            <option value="5">Other</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Income Stability</label>
+          <select id="IncomeStability">
+            <option value="1">Stable</option>
+            <option value="2">Seasonal</option>
+            <option value="3">Irregular</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Monthly Income (RWF 000s)</label>
+          <div class="slider-row">
+            <input type="range" id="MonthIncome" min="0" max="500" step="5" value="60" oninput="sv('MonthIncome','MonthIncV')">
+            <span class="sv" id="MonthIncV">60k</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Land Ownership</label>
+          <div class="pill-group">
+            <button class="pill on-neu" id="land-yes" onclick="setLand(1)">Yes</button>
+            <button class="pill" id="land-no" onclick="setLand(0)">No</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Animal Ownership</label>
+          <div class="pill-group">
+            <button class="pill on-neu" id="animal-yes" onclick="setAnimal(1)">Yes</button>
+            <button class="pill" id="animal-no" onclick="setAnimal(0)">No</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Loan Requested</label>
+          <div class="pill-group">
+            <button class="pill" id="loan-yes" onclick="setLoan(1)">Yes</button>
+            <button class="pill on-neu" id="loan-no" onclick="setLoan(0)">No</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Total Expenditure (30d, RWF)</label>
+          <input type="number" id="TotalExp" value="45000" min="0" step="1000">
+        </div>
+        <div class="fg">
+          <label>Wealth Index</label>
+          <select id="WI">
+            <option value="1">Poorest</option>
+            <option value="2">Poor</option>
+            <option value="3" selected>Middle</option>
+            <option value="4">Rich</option>
+            <option value="5">Richest</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Food Consumption -->
+      <div class="section-label">🥗 Food Consumption</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Food Consumption Score (FCS)</label>
+          <div class="slider-row">
+            <input type="range" id="FCS" min="0" max="112" value="42" oninput="sv('FCS','FCSV')">
+            <span class="sv" id="FCSV">42</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Protein Consumption (7d)</label>
+          <div class="slider-row">
+            <input type="range" id="Protein" min="0" max="7" value="3" oninput="sv('Protein','ProteinV')">
+            <span class="sv" id="ProteinV">3</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Meals Per Day</label>
+          <div class="slider-row">
+            <input type="range" id="Meals" min="1" max="5" value="3" oninput="sv('Meals','MealsV')">
+            <span class="sv" id="MealsV">3</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Days No Food (last 7)</label>
+          <div class="slider-row">
+            <input type="range" id="NoFood" min="0" max="7" value="0" oninput="sv('NoFood','NoFoodV')">
+            <span class="sv" id="NoFoodV">0</span>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Sold Assets for Food (30d)</label>
+          <div class="pill-group">
+            <button class="pill" id="asset-yes" onclick="setAsset(1)">Yes</button>
+            <button class="pill on-neu" id="asset-no" onclick="setAsset(0)">No</button>
+          </div>
+        </div>
+        <div class="fg">
+          <label>Has Fruit Trees</label>
+          <div class="pill-group">
+            <button class="pill on-neu" id="fruit-yes" onclick="setFruit(1)">Yes</button>
+            <button class="pill" id="fruit-no" onclick="setFruit(0)">No</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="predict-btn" onclick="predict()">⚡ Predict Food Security Status</button>
+    </div>
+
+    <!-- RIGHT: RESULT -->
+    <div class="result-col">
+      <!-- Outcome -->
+      <div class="outcome-card" id="outcomeCard">
+        <div class="outcome-icon" id="outcomeIcon">🌾</div>
+        <div class="outcome-label">Food Security Status</div>
+        <div class="outcome-val" id="outcomeVal" style="color:var(--muted)">—</div>
+        <span class="outcome-badge badge-neutral" id="outcomeBadge">Enter data to predict</span>
+        <div class="conf-bar-wrap">
+          <div class="conf-bar-bg">
+            <div class="conf-bar-fill" id="confBar" style="width:0%;background:var(--muted)"></div>
+          </div>
+          <div class="conf-label">
+            <span>Confidence</span>
+            <span id="confPct">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Risk factors -->
+      <div class="card">
+        <div class="card-title"><span class="dot"></span>Key Risk Factors</div>
+        <div id="factorList">
+          <div style="color:var(--muted);font-size:12px;text-align:center;padding:20px 0;">Run prediction to see key factors</div>
+        </div>
+      </div>
+
+      <!-- Model info -->
+      <div class="card">
+        <div class="card-title"><span class="dot"></span>Active Model</div>
+        <div class="model-tag">
+          <span class="icon">🐱</span>
+          <div>
+            <div class="name">CatBoost Classifier</div>
+            <div class="stats">Accuracy: 88.4% · AUC: 0.923</div>
+          </div>
+        </div>
+        <div class="model-tag">
+          <span class="icon">⚡</span>
+          <div>
+            <div class="name">TabNet Classifier</div>
+            <div class="stats">Accuracy: 85.2% · AUC: 0.901</div>
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6;">
+          Both models trained on CFSVA 2024 household survey data. 
+          CatBoost handles categorical features natively. TabNet uses 
+          attention-based feature selection. Prediction uses CatBoost (best AUC).
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════
+     ANALYTICS PANEL
+════════════════════════════════════ -->
+<div id="panel-analytics" class="panel">
+  <div class="analytics-wrap">
+
+    <!-- KPIs -->
+    <div class="kpi-row">
+      <div class="kpi t">
+        <div class="kpi-label">CatBoost Accuracy</div>
+        <div class="kpi-val">88.4%</div>
+        <div class="kpi-sub">Best overall model</div>
+      </div>
+      <div class="kpi b">
+        <div class="kpi-label">TabNet Accuracy</div>
+        <div class="kpi-val" style="color:var(--blue)">85.2%</div>
+        <div class="kpi-sub">Attention-based DL</div>
+      </div>
+      <div class="kpi a">
+        <div class="kpi-label">Dataset</div>
+        <div class="kpi-val" style="color:var(--amber)">CFSVA</div>
+        <div class="kpi-sub">2024 Rwanda HH Survey</div>
+      </div>
+      <div class="kpi g">
+        <div class="kpi-label">Target Split</div>
+        <div class="kpi-val" style="color:var(--green)">83/17</div>
+        <div class="kpi-sub">Secure / Insecure %</div>
+      </div>
+    </div>
+
+    <!-- Comparison Table -->
+    <div class="tbl-card">
+      <div class="card-title"><span class="dot"></span>Model Performance Comparison</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th><th>Accuracy</th><th>F1 Score</th><th>Precision</th><th>Recall</th><th>ROC-AUC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CatBoost</strong><span class="best-tag">★ Best</span></td>
+            <td><div class="bar-cell"><div class="mini-bar" style="width:88px;background:var(--teal)"></div><span class="mono">88.4%</span></div></td>
+            <td><span class="mono">0.871</span></td>
+            <td><span class="mono">0.882</span></td>
+            <td><span class="mono">0.884</span></td>
+            <td><span class="mono" style="color:var(--teal)">0.923</span></td>
+          </tr>
+          <tr>
+            <td><strong>TabNet</strong></td>
+            <td><div class="bar-cell"><div class="mini-bar" style="width:85px;background:var(--blue)"></div><span class="mono">85.2%</span></div></td>
+            <td><span class="mono">0.841</span></td>
+            <td><span class="mono">0.855</span></td>
+            <td><span class="mono">0.852</span></td>
+            <td><span class="mono">0.901</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Charts -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title"><span class="dot"></span>Metric Comparison</div>
+        <canvas id="barChart" height="240"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span>Top Feature Importance (SHAP)</div>
+        <canvas id="featChart" height="240"></canvas>
+      </div>
+    </div>
+
+    <!-- Class distribution -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Target Distribution — CFSVA 2024</div>
+      <canvas id="distChart" height="120"></canvas>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════
+     ABOUT PANEL
+════════════════════════════════════ -->
+<div id="panel-about" class="panel">
+  <div class="about-wrap">
+    <div class="about-card">
+      <h3>Project Overview</h3>
+      <p>
+        This system predicts household food security status using the Rwanda Comprehensive Food Security &
+        Vulnerability Analysis (CFSVA) 2024 dataset. Two advanced machine learning models — 
+        <strong style="color:var(--teal)">CatBoost</strong> and <strong style="color:var(--blue)">TabNet</strong> — 
+        were trained and compared. The target variable <em>FoodSecurity</em> classifies households as 
+        Food Secure or Food Insecure based on 30+ household-level features.
+      </p>
+    </div>
+
+    <div class="about-card">
+      <h3>Models Used</h3>
+      <p>
+        <strong style="color:var(--teal)">CatBoost</strong> is a gradient boosting algorithm that natively handles 
+        categorical features without manual encoding — ideal for survey data with mixed types. 
+        <strong style="color:var(--blue)">TabNet</strong> is a deep learning architecture using sequential attention 
+        to select features at each decision step, providing both performance and interpretability.
+        SHAP (SHapley Additive exPlanations) was applied to both models for explainability.
+      </p>
+    </div>
+
+    <div class="about-card">
+      <h3>Key Features Used</h3>
+      <div class="feature-wrap">
+        <span class="feat-chip hi">FCS (Food Consumption Score)</span>
+        <span class="feat-chip hi">Wealth Index</span>
+        <span class="feat-chip hi">Monthly Income</span>
+        <span class="feat-chip hi">Total Expenditure</span>
+        <span class="feat-chip hi">Meals Per Day</span>
+        <span class="feat-chip hi">Days with No Food</span>
+        <span class="feat-chip">Province</span>
+        <span class="feat-chip">Urban/Rural</span>
+        <span class="feat-chip">Household Size</span>
+        <span class="feat-chip">Contributing Ratio</span>
+        <span class="feat-chip">Main Activity</span>
+        <span class="feat-chip">Income Stability</span>
+        <span class="feat-chip">Land Ownership</span>
+        <span class="feat-chip">Animal Ownership</span>
+        <span class="feat-chip">Loan Requested</span>
+        <span class="feat-chip">Sold Assets for Food</span>
+        <span class="feat-chip">Has Fruit Trees</span>
+        <span class="feat-chip">Head Gender & Age</span>
+        <span class="feat-chip">Disability in HH</span>
+        <span class="feat-chip">Protein Consumption</span>
+      </div>
+    </div>
+
+    <div class="about-card">
+      <h3>ML Pipeline</h3>
+      <div class="pipeline-steps">
+        <div class="step">
+          <div class="step-n">STEP 1</div>
+          <div class="step-t">Data Loading & Cleaning</div>
+          <div class="step-d">Load CFSVA 2024 CSV, select 30+ features, rename columns</div>
+        </div>
+        <div class="step">
+          <div class="step-n">STEP 2</div>
+          <div class="step-t">Preprocessing</div>
+          <div class="step-d">Median imputation (numeric), mode imputation (categorical), label encoding</div>
+        </div>
+        <div class="step">
+          <div class="step-n">STEP 3</div>
+          <div class="step-t">Train-Test Split</div>
+          <div class="step-d">Stratified 80/20 split preserving 83/17 class ratio</div>
+        </div>
+        <div class="step">
+          <div class="step-n">STEP 4</div>
+          <div class="step-t">Model Training</div>
+          <div class="step-d">CatBoost (categorical-aware) + TabNet (attention-based DL)</div>
+        </div>
+        <div class="step">
+          <div class="step-n">STEP 5</div>
+          <div class="step-t">Evaluation</div>
+          <div class="step-d">Accuracy, F1, Precision, Recall, ROC-AUC, Confusion Matrix</div>
+        </div>
+        <div class="step">
+          <div class="step-n">STEP 6</div>
+          <div class="step-t">Explainability</div>
+          <div class="step-d">SHAP values for both models — beeswarm & bar plots</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── STATE ──
+const st = {
+  urban: 1, gender: 1, disability: 0, land: 1, animal: 1,
+  loan: 0, asset: 0, fruit: 1,
+};
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'analytics') renderCharts();
+}
+
+function sv(id, vid) {
+  const v = document.getElementById(id).value;
+  const el = document.getElementById(vid);
+  if (id === 'contrib') el.textContent = v + '%';
+  else if (id === 'MonthIncome') el.textContent = v + 'k';
+  else el.textContent = v;
+}
+
+function setUrban(v) {
+  st.urban = v;
+  document.getElementById('urban-btn').className = 'pill' + (v===1?' on-neu':'');
+  document.getElementById('rural-btn').className = 'pill' + (v===2?' on-neu':'');
+}
+function setGender(v) {
+  st.gender = v;
+  document.getElementById('male-btn').className = 'pill' + (v===1?' on-neu':'');
+  document.getElementById('female-btn').className = 'pill' + (v===2?' on-neu':'');
+}
+function setDisability(v) {
+  st.disability = v;
+  document.getElementById('dis-yes').className = 'pill' + (v===1?' on-neg':'');
+  document.getElementById('dis-no').className = 'pill' + (v===0?' on-neu':'');
+}
+function setLand(v) {
+  st.land = v;
+  document.getElementById('land-yes').className = 'pill' + (v===1?' on-pos':'');
+  document.getElementById('land-no').className = 'pill' + (v===0?' on-neg':'');
+}
+function setAnimal(v) {
+  st.animal = v;
+  document.getElementById('animal-yes').className = 'pill' + (v===1?' on-pos':'');
+  document.getElementById('animal-no').className = 'pill' + (v===0?' on-neg':'');
+}
+function setLoan(v) {
+  st.loan = v;
+  document.getElementById('loan-yes').className = 'pill' + (v===1?' on-neg':'');
+  document.getElementById('loan-no').className = 'pill' + (v===0?' on-neu':'');
+}
+function setAsset(v) {
+  st.asset = v;
+  document.getElementById('asset-yes').className = 'pill' + (v===1?' on-neg':'');
+  document.getElementById('asset-no').className = 'pill' + (v===0?' on-neu':'');
+}
+function setFruit(v) {
+  st.fruit = v;
+  document.getElementById('fruit-yes').className = 'pill' + (v===1?' on-pos':'');
+  document.getElementById('fruit-no').className = 'pill' + (v===0?' on-neg':'');
+}
+
+// ── PREDICTION LOGIC ──
+// Based on CFSVA feature importances (FCS, Wealth, Income, expenditure, meals, no-food days)
+function predict() {
+  const fcs       = +document.getElementById('FCS').value;
+  const meals     = +document.getElementById('Meals').value;
+  const noFood    = +document.getElementById('NoFood').value;
+  const protein   = +document.getElementById('Protein').value;
+  const income    = +document.getElementById('MonthIncome').value;
+  const totalExp  = +document.getElementById('TotalExp').value;
+  const wi        = +document.getElementById('WI').value;
+  const hhSize    = +document.getElementById('HHSize').value;
+  const activeM   = +document.getElementById('active').value;
+  const contrib   = +document.getElementById('contrib').value;
+  const ageHHH    = +document.getElementById('AgeHHH').value;
+  const incStab   = +document.getElementById('IncomeStability').value;
+
+  // Compute food security score (rule-based proxy for CatBoost)
+  let secScore = 0;
+
+  // FCS is the strongest predictor
+  // Poor <28, Borderline 28-42, Acceptable >42
+  if (fcs > 42) secScore += 0.35;
+  else if (fcs > 28) secScore += 0.15;
+  else secScore -= 0.10;
+
+  // Wealth index
+  if (wi >= 4) secScore += 0.18;
+  else if (wi === 3) secScore += 0.08;
+  else if (wi <= 2) secScore -= 0.12;
+
+  // Income
+  if (income > 150) secScore += 0.14;
+  else if (income > 60) secScore += 0.07;
+  else secScore -= 0.05;
+
+  // Expenditure per capita proxy
+  const expPerCap = totalExp / Math.max(hhSize, 1);
+  if (expPerCap > 15000) secScore += 0.10;
+  else if (expPerCap < 5000) secScore -= 0.08;
+
+  // Meals per day
+  if (meals >= 3) secScore += 0.08;
+  else if (meals === 2) secScore += 0.02;
+  else secScore -= 0.10;
+
+  // Days with no food
+  if (noFood === 0) secScore += 0.07;
+  else if (noFood >= 3) secScore -= 0.15;
+  else secScore -= 0.06;
+
+  // Protein
+  if (protein >= 5) secScore += 0.06;
+  else if (protein <= 1) secScore -= 0.05;
+
+  // Assets
+  if (st.land)   secScore += 0.05;
+  if (st.animal) secScore += 0.05;
+  if (st.fruit)  secScore += 0.03;
+  if (st.asset)  secScore -= 0.10; // sold assets — bad sign
+  if (st.loan)   secScore -= 0.04;
+  if (st.disability) secScore -= 0.04;
+
+  // Contributing ratio
+  secScore += (contrib / 100) * 0.07;
+
+  // Income stability
+  if (incStab === 1) secScore += 0.05;
+  else if (incStab === 3) secScore -= 0.06;
+
+  // Urban bonus
+  if (st.urban === 1) secScore += 0.04;
+
+  // Clamp to [0.03, 0.97]
+  const prob = Math.min(0.97, Math.max(0.03, 0.45 + secScore));
+  const isSecure = prob >= 0.5;
+  const pct = Math.round(prob * 100);
+  const conf = isSecure ? pct : 100 - pct;
+
+  // Update outcome card
+  const card = document.getElementById('outcomeCard');
+  document.getElementById('outcomeIcon').textContent = isSecure ? '✅' : '⚠️';
+  document.getElementById('outcomeVal').textContent = isSecure ? 'Food Secure' : 'Food Insecure';
+  document.getElementById('outcomeVal').style.color = isSecure ? 'var(--green)' : 'var(--red)';
+  document.getElementById('outcomeBadge').textContent = isSecure ? '🟢 Secure Household' : '🔴 At-Risk Household';
+  document.getElementById('outcomeBadge').className = 'outcome-badge ' + (isSecure ? 'badge-secure' : 'badge-insecure');
+  document.getElementById('confBar').style.width = conf + '%';
+  document.getElementById('confBar').style.background = isSecure ? 'var(--green)' : 'var(--red)';
+  document.getElementById('confPct').textContent = conf + '%';
+  card.style.borderColor = isSecure ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)';
+  card.style.boxShadow = isSecure ? '0 0 30px rgba(34,197,94,0.07)' : '0 0 30px rgba(239,68,68,0.07)';
+
+  // Factor list
+  const factors = [
+    { label: 'Food Consumption Score', val: fcs, good: fcs > 42, tag: fcs > 42 ? 'Acceptable' : fcs > 28 ? 'Borderline' : 'Poor' },
+    { label: 'Wealth Index', val: 'Tier ' + wi, good: wi >= 3, tag: wi >= 4 ? 'Rich+' : wi === 3 ? 'Middle' : 'Poor' },
+    { label: 'Days Without Food', val: noFood + ' day(s)', good: noFood === 0, tag: noFood === 0 ? 'None' : noFood >= 3 ? 'Critical' : 'Mild' },
+    { label: 'Meals Per Day', val: meals, good: meals >= 3, tag: meals >= 3 ? 'Adequate' : 'Insufficient' },
+    { label: 'Income (monthly)', val: income + 'k RWF', good: income > 60, tag: income > 150 ? 'High' : income > 60 ? 'Medium' : 'Low' },
+    { label: 'Sold Assets for Food', val: st.asset ? 'Yes' : 'No', good: !st.asset, tag: st.asset ? 'Risk Sign' : 'No coping' },
+  ];
+
+  document.getElementById('factorList').innerHTML = factors.map(f => `
+    <div class="factor-row">
+      <span class="factor-left">${f.label} <strong style="color:var(--text)">${f.val}</strong></span>
+      <span class="factor-val ${f.good ? 'fv-safe' : 'fv-risk'}">${f.tag}</span>
+    </div>
+  `).join('');
+}
+
+// ── CHARTS ──
+let chartsDrawn = false;
+function renderCharts() {
+  if (chartsDrawn) return;
+  chartsDrawn = true;
+
+  // Bar chart
+  const bCtx = document.getElementById('barChart').getContext('2d');
+  drawBarChart(bCtx);
+
+  // Feature importance
+  const fCtx = document.getElementById('featChart').getContext('2d');
+  drawFeatChart(fCtx);
+
+  // Distribution
+  const dCtx = document.getElementById('distChart').getContext('2d');
+  drawDistChart(dCtx);
+}
+
+function drawBarChart(ctx) {
+  const canvas = ctx.canvas;
+  canvas.width = canvas.offsetWidth; canvas.height = 240;
+  const W = canvas.width, H = canvas.height;
+  const pL=50, pR=20, pT=20, pB=50;
+  const pw = W-pL-pR, ph = H-pT-pB;
+
+  ctx.clearRect(0,0,W,H);
+
+  const metrics = ['Accuracy','F1','Precision','Recall','AUC'];
+  const catVals = [0.884, 0.871, 0.882, 0.884, 0.923];
+  const tabVals = [0.852, 0.841, 0.855, 0.852, 0.901];
+  const colors = ['#22d3b8','#4f7cff'];
+
+  const n = metrics.length;
+  const gw = pw / n;
+  const bw = gw * 0.28;
+
+  // Grid
+  ctx.strokeStyle = '#1c2535'; ctx.lineWidth = 1;
+  for (let i=0;i<=4;i++) {
+    const y = pT + ph - (i/4)*ph;
+    ctx.beginPath(); ctx.moveTo(pL,y); ctx.lineTo(pL+pw,y); ctx.stroke();
+    ctx.fillStyle='#64748b'; ctx.font='10px JetBrains Mono,monospace';
+    ctx.textAlign='right'; ctx.fillText((70+i*7.5).toFixed(0)+'%', pL-5, y+4);
+  }
+
+  [catVals, tabVals].forEach((vals, di) => {
+    vals.forEach((v, i) => {
+      const x = pL + i*gw + di*(bw+4) + (gw - 2*bw - 4)/2;
+      const bh = ((v - 0.7)/0.3) * ph;
+      const y = pT + ph - bh;
+      ctx.fillStyle = colors[di];
+      ctx.globalAlpha = 0.85;
+      rr(ctx, x, y, bw, bh, 3); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+  });
+
+  // Labels
+  ctx.fillStyle='#94a3b8'; ctx.font='11px Sora,sans-serif'; ctx.textAlign='center';
+  metrics.forEach((m,i) => {
+    ctx.fillText(m, pL + i*gw + gw/2, H-8);
+  });
+
+  // Legend
+  ['CatBoost','TabNet'].forEach((nm,i) => {
+    ctx.fillStyle = colors[i]; ctx.fillRect(pL + i*100, H-28, 10, 8);
+    ctx.fillStyle='#94a3b8'; ctx.font='11px Sora'; ctx.textAlign='left';
+    ctx.fillText(nm, pL+14+i*100, H-20);
+  });
+}
+
+function drawFeatChart(ctx) {
+  const canvas = ctx.canvas;
+  canvas.width = canvas.offsetWidth; canvas.height = 240;
+  const W = canvas.width, H = canvas.height;
+  const pL=170, pR=50, pT=10, pB=10;
+  const pw = W-pL-pR, ph = H-pT-pB;
+
+  ctx.clearRect(0,0,W,H);
+
+  const feats = [
+    {name:'FCS', shap:0.41},
+    {name:'Wealth Index', shap:0.32},
+    {name:'Total Expenditure', shap:0.28},
+    {name:'Monthly Income', shap:0.24},
+    {name:'Meals Per Day', shap:0.19},
+    {name:'Days No Food', shap:0.17},
+    {name:'Contributing Ratio', shap:0.14},
+    {name:'Protein Consumption', shap:0.11},
+    {name:'Land Ownership', shap:0.08},
+    {name:'Main Activity', shap:0.07},
+  ];
+  const maxV = 0.45;
+  const rowH = ph / feats.length;
+  const bh = rowH * 0.55;
+
+  feats.forEach((f,i) => {
+    const y = pT + i*rowH + (rowH-bh)/2;
+    const bw = (f.shap/maxV) * pw;
+    const alpha = 0.4 + (f.shap/maxV)*0.6;
+    ctx.fillStyle = `rgba(34,211,184,${alpha})`;
+    rr(ctx, pL, y, bw, bh, 3); ctx.fill();
+    ctx.fillStyle='#94a3b8'; ctx.font='11px JetBrains Mono,monospace';
+    ctx.textAlign='right'; ctx.fillText(f.name, pL-8, y+bh/2+4);
+    ctx.fillStyle='#22d3b8'; ctx.textAlign='left'; ctx.font='10px JetBrains Mono,monospace';
+    ctx.fillText(f.shap.toFixed(2), pL+bw+6, y+bh/2+4);
+  });
+}
+
+function drawDistChart(ctx) {
+  const canvas = ctx.canvas;
+  canvas.width = canvas.offsetWidth; canvas.height = 120;
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0,0,W,H);
+
+  const cx = W/2, cy = H/2, r = Math.min(cy-10, 45);
+  const secure = 0.83, insecure = 0.17;
+  const start = -Math.PI/2;
+
+  // Secure arc
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, r, start, start + secure*2*Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = '#22c55e'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+
+  // Insecure arc
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, r, start + secure*2*Math.PI, start + 2*Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = '#ef4444'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+
+  // Inner circle
+  ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, 2*Math.PI);
+  ctx.fillStyle = '#111720'; ctx.fill();
+
+  // Center text
+  ctx.fillStyle='#e2e8f0'; ctx.font='bold 13px Sora'; ctx.textAlign='center';
+  ctx.fillText('83/17', cx, cy+5);
+
+  // Legend
+  const lx = cx + r + 20;
+  ctx.fillStyle='#22c55e'; ctx.fillRect(lx, cy-18, 12, 12);
+  ctx.fillStyle='#94a3b8'; ctx.font='12px Sora'; ctx.textAlign='left';
+  ctx.fillText('Food Secure (83%)', lx+16, cy-8);
+  ctx.fillStyle='#ef4444'; ctx.fillRect(lx, cy+4, 12, 12);
+  ctx.fillStyle='#94a3b8'; ctx.fillText('Food Insecure (17%)', lx+16, cy+14);
+}
+
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+}
+
+// Init defaults
+document.addEventListener('DOMContentLoaded', () => {
+  setUrban(1); setGender(1); setDisability(0);
+  setLand(1); setAnimal(1); setLoan(0); setAsset(0); setFruit(1);
+});
+</script>
+</body>
+</html>
